@@ -42,7 +42,6 @@
     </form>
 
 
-    <!-- CHAT SCRIPT -->
     <script>
         document.addEventListener("DOMContentLoaded", () => {
 
@@ -69,14 +68,14 @@
 
             const messagesBox = document.getElementById("messages");
 
-            // WhatsApp tick system
+            //  tick system
             function getTicks(status) {
                 if (status === "sent") return "✓";
                 if (status === "delivered") return "✓✓";
                 return "";
             }
 
-            // Render message OUTSIDE small box → full width UI
+            // Render message
             function showMessage(senderId, text, status = "sent") {
                 const isMine = senderId === USER_ID;
                 const senderName = isMine ? USER_NAME : users[senderId] || "User";
@@ -113,7 +112,7 @@
                 messagesBox.scrollTop = messagesBox.scrollHeight;
             }
 
-            // Update last tick to delivered
+            //  delivered message
             function updateLastMessageStatus(status) {
                 const ticks = document.querySelectorAll("#messages .text-xs.text-gray-200");
                 if (ticks.length === 0) return;
@@ -122,7 +121,7 @@
                 last.innerHTML = getTicks(status);
             }
 
-            // Incoming broadcast
+            // broadcast
             echo.channel("messages.channel")
                 .listen(".message.received", (event) => {
                     if (event.sender_id === USER_ID) {

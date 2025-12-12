@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Realtime Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        /* Smooth scroll */
+        #messages {
+            scroll-behavior: smooth;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-200">
+
+    <div class="max-w-xl mx-auto mt-8 bg-white shadow-xl rounded-lg flex flex-col h-[90vh]">
+
+        <!-- Header -->
+        <div class="bg-blue-600 text-white px-4 py-3 rounded-t-lg shadow-md">
+            <h2 class="text-xl font-semibold">Realtime Chat</h2>
+        </div>
+
+        <!-- Messages Box -->
+        <div id="messages" class="flex-1 p-4 space-y-4 overflow-y-auto bg-gray-100">
+
+            <!-- messages will be added here -->
+        </div>
+
+        <!-- Send Area -->
+        <form id="messageForm" class="p-4 bg-white border-t flex items-center gap-3">
+            <input id="messageInput"
+                class="flex-1 px-4 py-3 border rounded-full shadow-sm focus:ring focus:ring-blue-300"
+                placeholder="Type a message..." required />
+
+            <button class="bg-blue-600 text-white px-6 py-3 rounded-full shadow hover:bg-blue-700">
+                Send
+            </button>
+        </form>
+    </div>
+
+
+    <!-- Pusher -->
+    <script src="https://cdn.jsdelivr.net/npm/pusher-js@8.2.0/dist/web/pusher.min.js"></script>
+
+    <!-- Laravel Echo -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/laravel-echo/1.15.0/echo.iife.js"></script>
+
+    <script>
+        const myUserId = 1; // logged in user
+
+        // Connect to Reverb
+        const echo = new window.Echo({
+            broadcaster: "pusher",
+            key: "localkey",
+            cluster: "mt1",
+            wsHost: "127.0.0.1",
+            wsPort: 6005,
+            forceTLS: false,
+            disableStats: true,
+            enabledTransports: ["ws"],
+        });
+
+        const messagesBox = document.getElementById("messages");
+
+        // Create nicer message bubble
+        function addMessage(sender, text) {
+            const isMine = (sender === myUserId);
+
+            const bubble = document.createElement("div");
+            bubble.className = `flex ${isMine ? "justify-end" : "justify-start"}`;
+
+            bubble.innerHTML = `
+            <div class="max-w-[70%] px-4 py-3 rounded-2xl shadow
+                ${isMine ? "bg-blue-600 text-white rounded-br-none" : "bg-white text-gray-800 rounded-bl-none"}>
+                ${text}
+            </div>
+        `;
+
+            messagesBox.appendChild(bubble);
+            messagesBox.scrollTop = messagesBox.scrollHeight;
+        }
+
+        // Receive messages
+        echo.channel("messages.channel")
+            .listen(".message.received", (e) => {
+                if (e.sender_id === myUserId) return; // avoid duplicates
+                addMessage(e.sender_id, e.message);
+            });
+
+        // Send message
+        document.getElementById("messageForm").addEventListener("submit", async e => {
+            e.preventDefault();
+
+            const text = document.getElementById("messageInput").value;
+
+            // show instantly
+            addMessage(myUserId, text);
+
+            // send to API
+            await fetch("/api/messages", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    sender_id: myUserId,
+                    message: text
+                })
+            });
+
+            document.getElementById("messageInput").value = "";
+        });
+    </script>
+
+</body>
+
+</html>

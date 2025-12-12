@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Realtime Chat</title>
+
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Pusher -->
+    <script src="https://cdn.jsdelivr.net/npm/pusher-js@8.2.0/dist/web/pusher.min.js"></script>
+
+    <!-- Laravel Echo -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/laravel-echo/1.15.0/echo.iife.js"></script>
+
+    <style>
+        #messages {
+            scroll-behavior: smooth;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-200 h-screen flex flex-col">
+
+    <!-- HEADER -->
+    <div class="bg-blue-600 text-white px-6 py-4 shadow-md flex items-center justify-between">
+        <h1 class="text-xl font-semibold">Realtime Chat</h1>
+    </div>
+
+    <!-- FULL WIDTH CHAT AREA -->
+    <div class="flex-1 overflow-y-auto p-6 space-y-4 bg-gray-100" id="messages"></div>
+
+    <!-- MESSAGE INPUT -->
+    <form id="chatForm" class="bg-white border-t p-4 flex items-center gap-3">
+        <input id="textInput" class="flex-1 px-4 py-3 border rounded-full shadow-sm focus:ring focus:ring-blue-300"
+            placeholder="Type a message..." required />
+
+        <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded-full shadow">
+            Send
+        </button>
+    </form>
+
+
+    <!-- CHAT SCRIPT -->
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+
+            const USER_ID = 1;
+            const USER_NAME = "You";
+
+            const users = {
+                1: "You",
+                2: "Admin",
+                3: "Support"
+            };
+
+            const echo = new window.Echo({
+                broadcaster: "pusher",
+                key: "localkey",
+                wsHost: "127.0.0.1",
+                wsPort: 6005,
+                forceTLS: false,
+                encrypted: false,
+                disableStats: true,
+                enabledTransports: ["ws"],
+                cluster: "mt1"
+            });
+
+            const messagesBox = document.getElementById("messages");
+
+            // WhatsApp tick system
+            function getTicks(status) {
+                if (status === "sent") return "✓";
+                if (status === "delivered") return "✓✓";
+                return "";
+            }
+
+            // Render message OUTSIDE small box → full width UI
+            function showMessage(senderId, text, status = "sent") {
+                const isMine = senderId === USER_ID;
+                const senderName = isMine ? USER_NAME : users[senderId] || "User";
+
+                const ticks = isMine ? getTicks(status) : "";
+
+                const wrapper = document.createElement("div");
+                wrapper.className = `w-full flex ${isMine ? "justify-end" : "justify-start"}`;
+
+                wrapper.innerHTML = `
+            <div class="max-w-[75%]">
+
+                <div class="text-xs text-gray-500 ${isMine ? "text-right" : ""} mb-1">
+                    ${senderName}
+                </div>
+
+                <div class="px-4 py-3 rounded-2xl shadow
+                    ${isMine
+                        ? "bg-blue-600 text-white rounded-br-none"
+                        : "bg-white text-gray-800 rounded-bl-none"
+                    }">
+
+                    <div>${text}</div>
+
+                    ${isMine ? `
+                        <div class="text-xs text-gray-200 text-right mt-1">${ticks}</div>
+                    ` : ""}
+                </div>
+
+            </div>
+        `;
+
+                messagesBox.appendChild(wrapper);
+                messagesBox.scrollTop = messagesBox.scrollHeight;
+            }
+
+            // Update last tick to delivered
+            function updateLastMessageStatus(status) {
+                const ticks = document.querySelectorAll("#messages .text-xs.text-gray-200");
+                if (ticks.length === 0) return;
+
+                const last = ticks[ticks.length - 1];
+                last.innerHTML = getTicks(status);
+            }
+
+            // Incoming broadcast
+            echo.channel("messages.channel")
+                .listen(".message.received", (event) => {
+                    if (event.sender_id === USER_ID) {
+                        updateLastMessageStatus("delivered");
+                        return;
+                    }
+
+                    showMessage(event.sender_id, event.message, "delivered");
+                });
+
+            // Sending message
+            document.getElementById("chatForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+
+                const input = document.getElementById("textInput");
+                const text = input.value.trim();
+
+                if (!text) return;
+
+                showMessage(USER_ID, text, "sent");
+
+                await fetch("/api/messages", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        sender_id: USER_ID,
+                        message: text
+                    })
+                });
+
+                input.value = "";
+            });
+
+        });
+    </script>
+
+</body>
+
+</html>
